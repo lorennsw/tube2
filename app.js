@@ -70,7 +70,7 @@ function render(){
 }
 async function watch(id){
   const app=$('#app');
-  app.innerHTML=`<div class="wgrid"><div><div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Reproductor de vídeo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><div id="wi"></div></div><aside class="q" id="wq"></aside></div>`;
+  app.innerHTML=`<div class="wgrid"><div><div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Reproductor de vídeo" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><div id="wi"></div></div><aside class="q" id="wq"></aside></div>`;
   const v=cache[id]||(cache[id]={id,title:'Cargando…',author:''});
   fill(v);
   if(v.title==='Cargando…'){Object.assign(v,await info(id));if(location.hash!=='#watch-'+id)return;fill(v)}
@@ -78,7 +78,7 @@ async function watch(id){
 }
 function fill(v){
   const d=data(),has=k=>d[k].some(x=>x.id===v.id);
-  $('#wi').innerHTML=`<h2>${esc(v.title)}</h2><div class="row"><span class="meta">${esc(v.author)}</span><span class="bar"><button data-act="fav" data-id="${v.id}" class="${has('fav')?'on':''}">${has('fav')?'En favoritos':'Favorito'}</button><button data-act="later" data-id="${v.id}" class="${has('later')?'on':''}">${has('later')?'En ver luego':'Ver luego'}</button></span></div>`;
+  $('#wi').innerHTML=`<h2>${esc(v.title)}</h2><p class="meta">Si el reproductor dice que el vídeo no está disponible, su dueño bloqueó la reproducción fuera de YouTube.</p><div class="row"><span class="meta">${esc(v.author)} · <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">Abrir en YouTube</a></span><span class="bar"><button data-act="fav" data-id="${v.id}" class="${has('fav')?'on':''}">${has('fav')?'En favoritos':'Favorito'}</button><button data-act="later" data-id="${v.id}" class="${has('later')?'on':''}">${has('later')?'En ver luego':'Ver luego'}</button></span></div>`;
   $('#wq').innerHTML=me&&d.later.length?`<h3>Ver luego</h3>${d.later.map(x=>`<a class="qi" href="#watch-${x.id}"><img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><span>${esc(x.title)}</span></a>`).join('')}`:'';
 }
 
