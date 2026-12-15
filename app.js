@@ -1,11 +1,11 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let yt=null,ytc=null,me=LS.get('t2me',null),mode='login',results=null,note='';
+let yt=false,ytc=null,me=null,st,D={fav:[],later:[],hist:[]},mode='login',results=null,note='';
 const cache={};
 const empty={fav:[],later:[],hist:[]};
-const data=()=>me?LS.get('t2d:'+me.email,{fav:[],later:[],hist:[]}):{fav:[],later:[],hist:[]};
-const saveData=d=>LS.set('t2d:'+me.email,d);
+const data=()=>D;
+const saveData=d=>{D=d;clearTimeout(st);st=setTimeout(()=>fetch('/api/data',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)}).catch(()=>{}),400)};
 const inst=()=>(LS.get('t2set',{}).inst||'').replace(/\/+$/,'');
 const titles={fav:'Favoritos',later:'Ver luego',hist:'Historial'};
 
@@ -24,31 +24,36 @@ async function search(q){
 }
 
 /* Cuentas locales con correo y contraseña */
-async function hash(p,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function openAuth(m){mode=m;$('#authT').textContent=m==='login'?'Iniciar sesión':'Crear cuenta';$('#nameWrap').hidden=m==='login';$('#aGo').textContent=m==='login'?'Entrar':'Crear cuenta';$('#aSwap').textContent=m==='login'?'Crear cuenta nueva':'Ya tengo cuenta';$('#aErr').textContent='';$('#authD').showModal()}
 $('#aSwap').onclick=()=>openAuth(mode==='login'?'signup':'login');
 $('#aX').onclick=()=>$('#authD').close();
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(async r=>({ok:r.ok,j:await r.json().catch(()=>({}))}));
+async function loadData(){
+  const r=await fetch('/api/data');if(r.ok)D=await r.json();
+  try{yt=!!(await (await fetch('/api/yt/status')).json()).connected}catch(e){yt=false}
+}
 $('#aGo').onclick=async()=>{
-  const e=$('#aE').value.trim().toLowerCase(),p=$('#aP').value,n=$('#aN').value.trim(),err=$('#aErr'),users=LS.get('t2users',{});
+  const e=$('#aE').value.trim().toLowerCase(),p=$('#aP').value,n=$('#aN').value.trim(),err=$('#aErr');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err.textContent='Escribe un correo válido, por ejemplo nombre@gmail.com.';
-  if(p.length<6)return err.textContent='La contraseña necesita al menos 6 caracteres.';
-  if(mode==='signup'){
-    if(users[e])return err.textContent='Ese correo ya tiene cuenta. Pulsa Ya tengo cuenta.';
-    const salt=crypto.getRandomValues(new Uint32Array(2)).join('-');
-    users[e]={salt,h:await hash(p,salt),name:n||e.split('@')[0]};LS.set('t2users',users);
-  }else{const u=users[e];if(!u||u.h!==await hash(p,u.salt))return err.textContent='Correo o contraseña incorrectos.'}
-  me={email:e,name:users[e].name};LS.set('t2me',me);$('#authD').close();$('#aP').value='';if(location.hash==='#foryou')render();else location.hash='foryou';
+  if(p.length<8)return err.textContent='La contraseña necesita al menos 8 caracteres.';
+  err.textContent='';
+  try{
+    const r=await post(mode==='login'?'/api/login':'/api/signup',{email:e,password:p,name:n});
+    if(!r.ok)return err.textContent=r.j.error||'No se pudo completar. Inténtalo de nuevo.';
+    me=r.j.user;await loadData();$('#authD').close();$('#aP').value='';
+    if(location.hash==='#foryou')render();else location.hash='foryou';
+  }catch(x){err.textContent='No se pudo conectar con el servidor.'}
 };
-const logout=()=>{me=null;LS.set('t2me',null);render()};
-$('#bSet').onclick=()=>{$('#sI').value=inst();$('#sC').value=LS.get('t2set',{}).cid||'';$('#setD').showModal()};
+const logout=async()=>{try{await post('/api/logout')}catch(e){}me=null;yt=false;ytc=null;D={fav:[],later:[],hist:[]};render()};
+$('#bSet').onclick=()=>{$('#sI').value=inst();$('#setD').showModal()};
 $('#sX').onclick=()=>$('#setD').close();
-$('#sGo').onclick=()=>{LS.set('t2set',{inst:$('#sI').value.trim(),cid:$('#sC').value.trim()});$('#setD').close()};
+$('#sGo').onclick=()=>{LS.set('t2set',{inst:$('#sI').value.trim()});$('#setD').close()};
 
 /* Vistas */
 const card=(v,rm)=>`<div class="card"><a href="#watch-${v.id}"><div class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy"></div><h3>${esc(v.title)}</h3></a><div class="meta">${esc(v.author||'')}</div>${rm?`<button class="rm" data-act="rm" data-list="${rm}" data-id="${v.id}" aria-label="Quitar">×</button>`:''}</div>`;
 function bar(){
   $('#bar').innerHTML=`<button id="bYt" class="${yt?'':'main'}">${yt?'YouTube conectado':'Conectar con YouTube'}</button>`+(me?`<span class="who">${esc(me.name)}</span><button class="link" id="bOut">Salir</button>`:`<button id="bIn">Iniciar sesión</button><button id="bNew">Crear cuenta</button>`);
-  $('#bYt').onclick=()=>{if(yt){try{google.accounts.oauth2.revoke(yt,()=>{})}catch(e){}yt=null;ytc=null;render()}else connect()};
+  $('#bYt').onclick=()=>{if(yt)post('/api/yt/disconnect').then(()=>{yt=false;ytc=null;render()});else connect()};
   if(me)$('#bOut').onclick=logout;else{$('#bIn').onclick=()=>openAuth('login');$('#bNew').onclick=()=>openAuth('signup')}
 }
 function render(){
@@ -84,18 +89,10 @@ function fill(v){
 
 /* Conexión oficial con YouTube (OAuth de Google) */
 const msg=t=>{$('#app').innerHTML=`<p class="meta">${esc(t)}</p>`};
-function connect(){
-  const cid=LS.get('t2set',{}).cid;
-  if(!cid){$('#sI').value=inst();$('#sC').value='';$('#setD').showModal();return}
-  if(!window.google||!google.accounts)return msg('No se cargó el inicio de sesión de Google. Comprueba tu conexión y que abres la página desde http://localhost o https.');
-  google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/youtube.readonly',callback:r=>{
-    if(r.error)return msg('No se pudo conectar con YouTube ('+r.error+').');
-    yt=r.access_token;ytc=null;if(location.hash==='#foryou')render();else location.hash='foryou';
-  }}).requestAccessToken();
-}
+function connect(){if(!me)return openAuth('login');location.href='/auth/google'}
 async function api(p){
-  const r=await fetch('https://www.googleapis.com/youtube/v3/'+p,{headers:{Authorization:'Bearer '+yt}});
-  if(r.status===401){yt=null;ytc=null;bar();throw new Error('caducada')}
+  const r=await fetch('/api/yt/'+p);
+  if(r.status===401||r.status===409){yt=false;ytc=null;bar();throw new Error('caducada')}
   if(!r.ok)throw new Error(r.status);return r.json();
 }
 const okTitle=t=>!/^(Private|Deleted) video$/.test(t);
@@ -166,4 +163,9 @@ $('#sf').onsubmit=async e=>{
 };
 addEventListener('hashchange',()=>{if(!location.hash.startsWith('#watch-')&&location.hash!=='')results=null;render()});
 $('nav a[data-n=""]').onclick=()=>{results=null};
-render();
+async function boot(){
+  try{const r=await fetch('/api/me');if(r.ok){me=(await r.json()).user;await loadData()}}catch(e){}
+  render();
+  if(location.search.includes('yterr')){history.replaceState(null,'',location.pathname+'#foryou');msg('No se pudo conectar con YouTube. Revisa la configuración de Google en el servidor.')}
+}
+boot();

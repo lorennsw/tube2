@@ -30,7 +30,7 @@
   <h2 id="authT">Iniciar sesión</h2>
   <div id="nameWrap" hidden><label for="aN">Nombre</label><input id="aN" autocomplete="nickname"></div>
   <label for="aE">Correo electrónico (Gmail u otro)</label><input id="aE" type="email" autocomplete="email" placeholder="tu@correo.com">
-  <label for="aP">Contraseña</label><input id="aP" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
+  <label for="aP">Contraseña</label><input id="aP" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres">
   <p class="err" id="aErr" role="alert"></p>
   <div class="acts"><button class="link" id="aSwap"></button><button id="aX">Cancelar</button><button class="main" id="aGo">Entrar</button></div>
 </dialog>
@@ -40,12 +40,8 @@
   <label for="sI">Servidor de búsqueda (Invidious)</label>
   <input id="sI" placeholder="https://tu-instancia.ejemplo">
   <p class="meta">Opcional. Sirve para buscar por texto sin cuenta ni clave. Debe ser una instancia con la API activada. Sin él, pega enlaces de YouTube.</p>
-  <label for="sC">ID de cliente de Google (OAuth)</label>
-  <input id="sC" placeholder="1234-abc.apps.googleusercontent.com">
-  <p class="meta">Necesario para el botón Conectar con YouTube. Lo creas gratis en Google Cloud Console.</p>
   <div class="acts"><button id="sX">Cancelar</button><button class="main" id="sGo">Guardar</button></div>
 </dialog>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="app.js"></script>
 </body>
 </html>

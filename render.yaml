@@ -1,0 +1,21 @@
+databases:
+  - name: tube2-db
+    plan: free
+services:
+  - type: web
+    name: tube2
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: tube2-db, property: connectionString }
+      - key: TOKEN_KEY
+        generateValue: true
+      - key: BASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
