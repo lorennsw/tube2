@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let me=LS.get('t2me',null),mode='login',results=null,note='';
+let yt=null,ytc=null,me=LS.get('t2me',null),mode='login',results=null,note='';
 const cache={};
 const empty={fav:[],later:[],hist:[]};
 const data=()=>me?LS.get('t2d:'+me.email,{fav:[],later:[],hist:[]}):{fav:[],later:[],hist:[]};
@@ -37,23 +37,26 @@ $('#aGo').onclick=async()=>{
     const salt=crypto.getRandomValues(new Uint32Array(2)).join('-');
     users[e]={salt,h:await hash(p,salt),name:n||e.split('@')[0]};LS.set('t2users',users);
   }else{const u=users[e];if(!u||u.h!==await hash(p,u.salt))return err.textContent='Correo o contraseña incorrectos.'}
-  me={email:e,name:users[e].name};LS.set('t2me',me);$('#authD').close();$('#aP').value='';render();
+  me={email:e,name:users[e].name};LS.set('t2me',me);$('#authD').close();$('#aP').value='';if(location.hash==='#foryou')render();else location.hash='foryou';
 };
 const logout=()=>{me=null;LS.set('t2me',null);render()};
-$('#bSet').onclick=()=>{$('#sI').value=inst();$('#setD').showModal()};
+$('#bSet').onclick=()=>{$('#sI').value=inst();$('#sC').value=LS.get('t2set',{}).cid||'';$('#setD').showModal()};
 $('#sX').onclick=()=>$('#setD').close();
-$('#sGo').onclick=()=>{LS.set('t2set',{inst:$('#sI').value.trim()});$('#setD').close()};
+$('#sGo').onclick=()=>{LS.set('t2set',{inst:$('#sI').value.trim(),cid:$('#sC').value.trim()});$('#setD').close()};
 
 /* Vistas */
 const card=(v,rm)=>`<div class="card"><a href="#watch-${v.id}"><div class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy"></div><h3>${esc(v.title)}</h3></a><div class="meta">${esc(v.author||'')}</div>${rm?`<button class="rm" data-act="rm" data-list="${rm}" data-id="${v.id}" aria-label="Quitar">×</button>`:''}</div>`;
 function bar(){
-  $('#bar').innerHTML=me?`<span class="who">${esc(me.name)}</span><button class="link" id="bOut">Salir</button>`:`<button id="bIn">Iniciar sesión</button><button class="main" id="bNew">Crear cuenta</button>`;
+  $('#bar').innerHTML=`<button id="bYt" class="${yt?'':'main'}">${yt?'YouTube conectado':'Conectar con YouTube'}</button>`+(me?`<span class="who">${esc(me.name)}</span><button class="link" id="bOut">Salir</button>`:`<button id="bIn">Iniciar sesión</button><button id="bNew">Crear cuenta</button>`);
+  $('#bYt').onclick=()=>{if(yt){try{google.accounts.oauth2.revoke(yt,()=>{})}catch(e){}yt=null;ytc=null;render()}else connect()};
   if(me)$('#bOut').onclick=logout;else{$('#bIn').onclick=()=>openAuth('login');$('#bNew').onclick=()=>openAuth('signup')}
 }
 function render(){
   bar();const h=location.hash.slice(1),app=$('#app');
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('cur',a.dataset.n===(h.startsWith('watch-')?'':h)));
   if(h.startsWith('watch-'))return watch(h.slice(6));
+  if(h==='foryou')return foryou();
+  if(h==='ytlists')return ytlists();
   if(titles[h]){
     if(!me){app.innerHTML=`<div class="empty"><h1>${titles[h]}</h1><p>Crea una cuenta con cualquier correo para guardar tus vídeos. No necesitas cuenta de Google.</p><button class="main" id="eC">Crear cuenta</button></div>`;$('#eC').onclick=()=>openAuth('signup');return}
     const l=data()[h];
@@ -79,8 +82,75 @@ function fill(v){
   $('#wq').innerHTML=me&&d.later.length?`<h3>Ver luego</h3>${d.later.map(x=>`<a class="qi" href="#watch-${x.id}"><img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><span>${esc(x.title)}</span></a>`).join('')}`:'';
 }
 
+/* Conexión oficial con YouTube (OAuth de Google) */
+const msg=t=>{$('#app').innerHTML=`<p class="meta">${esc(t)}</p>`};
+function connect(){
+  const cid=LS.get('t2set',{}).cid;
+  if(!cid){$('#sI').value=inst();$('#sC').value='';$('#setD').showModal();return}
+  if(!window.google||!google.accounts)return msg('No se cargó el inicio de sesión de Google. Comprueba tu conexión y que abres la página desde http://localhost o https.');
+  google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/youtube.readonly',callback:r=>{
+    if(r.error)return msg('No se pudo conectar con YouTube ('+r.error+').');
+    yt=r.access_token;ytc=null;if(location.hash==='#foryou')render();else location.hash='foryou';
+  }}).requestAccessToken();
+}
+async function api(p){
+  const r=await fetch('https://www.googleapis.com/youtube/v3/'+p,{headers:{Authorization:'Bearer '+yt}});
+  if(r.status===401){yt=null;ytc=null;bar();throw new Error('caducada')}
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+const okTitle=t=>!/^(Private|Deleted) video$/.test(t);
+async function loadYT(){
+  if(ytc)return ytc;
+  const subs=(await api('subscriptions?part=snippet&mine=true&maxResults=50')).items.map(x=>({ch:x.snippet.resourceId.channelId,name:x.snippet.title}));
+  const liked=(await api('videos?part=snippet&myRating=like&maxResults=30')).items.map(x=>({id:x.id,title:x.snippet.title,author:x.snippet.channelTitle}));
+  const news=[];
+  await Promise.all(subs.slice(0,30).map(async s=>{try{
+    const j=await api('playlistItems?part=snippet&maxResults=2&playlistId=UU'+s.ch.slice(2));
+    j.items.filter(x=>okTitle(x.snippet.title)).forEach(x=>news.push({id:x.snippet.resourceId.videoId,title:x.snippet.title,author:s.name,t:x.snippet.publishedAt}));
+  }catch(e){}}));
+  news.sort((a,b)=>b.t.localeCompare(a.t));
+  return ytc={subs,liked,news:news.slice(0,24)};
+}
+async function foryou(){
+  const app=$('#app');
+  if(!me&&!yt){app.innerHTML=`<div class="empty"><h1>Para ti</h1><p>Conecta tu cuenta de YouTube o inicia sesión en Tube2 y prepararé una selección a partir de lo que ves y te gusta.</p><button class="main" id="eC">Conectar con YouTube</button></div>`;$('#eC').onclick=connect;return}
+  app.innerHTML=`<h1>Para ti</h1><p class="meta">Preparando tu selección…</p>`;
+  let y=null;
+  if(yt){try{y=await loadYT()}catch(e){app.innerHTML=`<h1>Para ti</h1><p class="meta">No pude leer tu cuenta de YouTube. Si la conexión caducó, pulsa Conectar con YouTube otra vez.</p>`;return}}
+  const d=data(),liked=y?y.liked:[],i=inst(),score={};
+  const seeds=[...liked.slice(0,4),...d.fav,...d.hist].filter((v,k,a)=>a.findIndex(x=>x.id===v.id)===k).slice(0,8);
+  const seen=new Set([...d.hist,...d.fav,...d.later,...liked].map(v=>v.id));
+  if(i)await Promise.all(seeds.map(async s=>{try{
+    const r=await fetch(`${i}/api/v1/videos/${s.id}?fields=recommendedVideos`),j=await r.json();
+    (j.recommendedVideos||[]).forEach(x=>{if(!x.videoId||seen.has(x.videoId))return;const e=score[x.videoId]||(score[x.videoId]={id:x.videoId,title:x.title,author:x.author,n:0});e.n++});
+  }catch(e){}}));
+  if(location.hash!=='#foryou')return;
+  const recs=Object.values(score).sort((a,b)=>b.n-a.n).slice(0,24);
+  [...(y?y.news:[]),...recs,...liked].forEach(v=>{cache[v.id]=cache[v.id]||v});
+  const sec=(t,l,n)=>l.length?`<h2>${t}</h2>${n?`<p class="meta">${n}</p>`:''}<div class="grid">${l.map(v=>card(v)).join('')}</div>`:'';
+  let html=sec('Novedades de tus suscripciones',y?y.news:[])+sec('Recomendados',recs,'Basado en lo que has visto y te ha gustado.')+sec('Tus me gusta de YouTube',liked.slice(0,12));
+  if(!html)html=`<p class="meta">${!seeds.length?'Aún no tengo con qué recomendarte. Mira o guarda algunos vídeos y vuelve aquí.':!i?'Para generar recomendaciones necesito un servidor Invidious. Añádelo en Ajustes.':'No pude obtener recomendaciones. Revisa el servidor en Ajustes o prueba con otra instancia.'}</p>`;
+  app.innerHTML=`<h1>Para ti</h1>`+html;
+}
+async function ytlists(){
+  const app=$('#app');
+  if(!yt){app.innerHTML=`<div class="empty"><h1>Listas de YouTube</h1><p>Conecta tu cuenta de YouTube para ver tus listas de reproducción.</p><button class="main" id="eC">Conectar con YouTube</button></div>`;$('#eC').onclick=connect;return}
+  try{const j=await api('playlists?part=snippet&mine=true&maxResults=50');
+    app.innerHTML=`<h1>Listas de YouTube</h1>`+(j.items.length?`<div class="bar" style="flex-wrap:wrap">${j.items.map(p=>`<button data-pl="${p.id}">${esc(p.snippet.title)}</button>`).join('')}</div><div id="pl"></div>`:`<p class="meta">No tienes listas todavía.</p>`);
+  }catch(e){app.innerHTML=`<h1>Listas de YouTube</h1><p class="meta">No pude leer tus listas. Vuelve a conectar tu cuenta.</p>`}
+}
+async function loadPl(id){
+  const box=$('#pl');box.innerHTML=`<p class="meta">Cargando…</p>`;
+  try{const j=await api('playlistItems?part=snippet&maxResults=50&playlistId='+id);
+    const l=j.items.filter(x=>x.snippet.resourceId&&okTitle(x.snippet.title)).map(x=>({id:x.snippet.resourceId.videoId,title:x.snippet.title,author:x.snippet.videoOwnerChannelTitle||''}));
+    l.forEach(v=>{cache[v.id]=cache[v.id]||v});
+    box.innerHTML=`<div class="grid" style="margin-top:16px">${l.map(v=>card(v)).join('')}</div>`;
+  }catch(e){box.innerHTML=`<p class="meta">No pude abrir esa lista.</p>`}
+}
+
 /* Acciones */
 document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-pl]');if(p)return loadPl(p.dataset.pl);
   const b=e.target.closest('[data-act]');if(!b)return;
   if(!me)return openAuth('signup');
   const d=data(),id=b.dataset.id;

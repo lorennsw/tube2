@@ -16,8 +16,10 @@
 <div class="shell">
   <nav id="nav">
     <a href="#" data-n="">Inicio</a>
+    <a href="#foryou" data-n="foryou">Para ti</a>
     <a href="#fav" data-n="fav">Favoritos</a>
     <a href="#later" data-n="later">Ver luego</a>
+    <a href="#ytlists" data-n="ytlists">Listas de YouTube</a>
     <a href="#hist" data-n="hist">Historial</a>
     <button class="link" id="bSet">Ajustes</button>
   </nav>
@@ -38,8 +40,12 @@
   <label for="sI">Servidor de búsqueda (Invidious)</label>
   <input id="sI" placeholder="https://tu-instancia.ejemplo">
   <p class="meta">Opcional. Sirve para buscar por texto sin cuenta ni clave. Debe ser una instancia con la API activada. Sin él, pega enlaces de YouTube.</p>
+  <label for="sC">ID de cliente de Google (OAuth)</label>
+  <input id="sC" placeholder="1234-abc.apps.googleusercontent.com">
+  <p class="meta">Necesario para el botón Conectar con YouTube. Lo creas gratis en Google Cloud Console.</p>
   <div class="acts"><button id="sX">Cancelar</button><button class="main" id="sGo">Guardar</button></div>
 </dialog>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="app.js"></script>
 </body>
 </html>
