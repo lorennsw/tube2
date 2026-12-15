@@ -2,8 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Tube2 · Vídeos con tu propio correo</title>
-<meta name="claude:search" content="Tube2 es una plataforma de vídeo estilo YouTube donde te registras con cualquier correo y contraseña, sin cuenta de Google. Puedes subir vídeos, verlos, dar me gusta y comentar. Tiene diseño limpio en tonos violeta y coral, con modo claro y oscuro.">
+<title>Tube2 · YouTube con otra interfaz</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,29 +10,36 @@
 <body>
 <header>
   <a class="logo" href="#">Tube<b>2</b></a>
-  <input class="search" id="q" type="search" placeholder="Buscar vídeos" aria-label="Buscar vídeos">
+  <form class="search" id="sf"><input id="q" type="search" placeholder="Busca o pega un enlace de YouTube" aria-label="Buscar o pegar enlace"></form>
   <div class="bar" id="bar"></div>
 </header>
-<main id="app"></main>
+<div class="shell">
+  <nav id="nav">
+    <a href="#" data-n="">Inicio</a>
+    <a href="#fav" data-n="fav">Favoritos</a>
+    <a href="#later" data-n="later">Ver luego</a>
+    <a href="#hist" data-n="hist">Historial</a>
+    <button class="link" id="bSet">Ajustes</button>
+  </nav>
+  <main id="app"></main>
+</div>
 
 <dialog id="authD">
   <h2 id="authT">Iniciar sesión</h2>
-  <div id="nameWrap" hidden><label for="aN">Nombre de canal</label><input id="aN" autocomplete="nickname"></div>
-  <label for="aE">Correo electrónico</label><input id="aE" type="email" autocomplete="email" placeholder="tu@correo.com">
+  <div id="nameWrap" hidden><label for="aN">Nombre</label><input id="aN" autocomplete="nickname"></div>
+  <label for="aE">Correo electrónico (Gmail u otro)</label><input id="aE" type="email" autocomplete="email" placeholder="tu@correo.com">
   <label for="aP">Contraseña</label><input id="aP" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
   <p class="err" id="aErr" role="alert"></p>
   <div class="acts"><button class="link" id="aSwap"></button><button id="aX">Cancelar</button><button class="main" id="aGo">Entrar</button></div>
 </dialog>
 
-<dialog id="upD">
-  <h2>Subir vídeo</h2>
-  <label for="uF">Archivo de vídeo</label><input id="uF" type="file" accept="video/*">
-  <label for="uT">Título</label><input id="uT" maxlength="90">
-  <label for="uD">Descripción</label><textarea id="uD" rows="3" maxlength="500"></textarea>
-  <p class="err" id="uErr" role="alert"></p>
-  <div class="acts"><button id="uX">Cancelar</button><button class="main" id="uGo">Publicar</button></div>
+<dialog id="setD">
+  <h2>Ajustes</h2>
+  <label for="sI">Servidor de búsqueda (Invidious)</label>
+  <input id="sI" placeholder="https://tu-instancia.ejemplo">
+  <p class="meta">Opcional. Sirve para buscar por texto sin cuenta ni clave. Debe ser una instancia con la API activada. Sin él, pega enlaces de YouTube.</p>
+  <div class="acts"><button id="sX">Cancelar</button><button class="main" id="sGo">Guardar</button></div>
 </dialog>
-
 <script src="app.js"></script>
 </body>
 </html>
